@@ -26,13 +26,18 @@ const structuredData = {
   author: { '@type': 'Person', ...AUTHOR },
 };
 
-const FORMAT = `// Same string on the server and in every browser
+const FORMAT = `const date = new Date('2026-01-31T09:00:00Z');
+
+// Same string on the server and in every browser
 new Intl.DateTimeFormat('en-US', {
   dateStyle: 'medium',
   timeZone: 'UTC',
 }).format(date);`;
 
-const STORE = `const subscribe = () => () => {};
+const STORE = `'use client';
+import { useSyncExternalStore } from 'react';
+
+const subscribe = () => () => {};
 
 function LoginButton() {
   const isLoggedIn = useSyncExternalStore(

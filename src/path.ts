@@ -1,10 +1,14 @@
-import { childrenIn, type Region } from './region.js';
+import type { Region } from './region.js';
+
+const getUniqueId = ({ id }: Element): string | null => {
+  const selector = `#${CSS.escape(id)}`;
+  return id && document.querySelectorAll(selector).length < 2 ? selector : null;
+};
 
 const step = (element: Element, siblings: ArrayLike<Node>): string => {
-  const name = element.localName;
-  if (element.id) return `${name}#${CSS.escape(element.id)}`;
+  const name = CSS.escape(element.localName);
   const sameName = Array.from(siblings).filter(
-    (node) => (node as Element).localName === name
+    (node) => (node as Element).localName === element.localName
   );
   return sameName.length > 1
     ? `${name}:nth-of-type(${sameName.indexOf(element) + 1})`
@@ -18,13 +22,17 @@ export const getPath = (region: Region, node: Node): string => {
     node.nodeType === Node.ELEMENT_NODE ? node : node.parentNode;
   if (!current) current = region.container;
   while (current && current.nodeType === Node.ELEMENT_NODE) {
-    const parent: Node | null = region.nodes.includes(current)
-      ? region.container
-      : current.parentNode;
+    const element = current as Element;
+    const id = getUniqueId(element);
+    if (id) {
+      steps.unshift(CSS.escape(element.localName) + id);
+      break;
+    }
+    const isTop = region.nodes.includes(current);
+    const parent: Node | null = isTop ? region.container : current.parentNode;
     steps.unshift(
-      step(current as Element, parent ? childrenIn(region, parent) : [])
+      step(element, isTop ? region.siblings : (parent?.childNodes ?? []))
     );
-    if ((current as Element).id) break;
     current = parent;
   }
   return steps.join(' > ');

@@ -75,20 +75,30 @@ export const watchHydration = ({
   const handleError = ({ message, error }: ErrorEvent): void => {
     const text = String(error?.message ?? message);
     if (!/React error #418\b/.test(text)) return;
-    const mismatches = findMismatches(observer.takeRecords());
+    let mismatches: HydrationMismatch[] = [];
+    try {
+      mismatches = findMismatches(observer.takeRecords());
+    } catch {
+      // A React release can change what we read. The report below still says that hydration failed.
+    }
     if (mismatches.length > 0) {
       alreadyReported = mismatches.length - 1;
-      mismatches.forEach(onMismatch);
+      // React reports all errors of one commit before the next microtask.
+      queueMicrotask(() => (alreadyReported = 0));
     } else if (alreadyReported > 0) {
       alreadyReported--;
     } else {
-      onMismatch({
+      mismatches.push({
         kind: text.includes('args[]=text') ? 'text' : 'html',
         path: null,
         server: null,
         client: null,
         exact: false,
       });
+    }
+    // One microtask each, so a callback that throws cannot stop React or the next report.
+    for (const mismatch of mismatches) {
+      queueMicrotask(() => onMismatch(mismatch));
     }
   };
   window.addEventListener('error', handleError);

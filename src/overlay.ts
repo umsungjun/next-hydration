@@ -140,7 +140,12 @@ const placeTarget = (): void => {
   const rect = findTarget()?.getBoundingClientRect();
   box.hidden = !rect || rect.width === 0;
   if (!rect) return;
-  box.style.cssText = `left:${rect.left - 2}px;top:${rect.top - 2}px;width:${rect.width + 4}px;height:${rect.height + 4}px`;
+  Object.assign(box.style, {
+    left: `${rect.left - 2}px`,
+    top: `${rect.top - 2}px`,
+    width: `${rect.width + 4}px`,
+    height: `${rect.height + 4}px`,
+  });
 };
 
 const close = (): void => {
@@ -171,11 +176,14 @@ const render = (): void => {
   const isText = kind === 'text';
   const steps = path?.split(' > ') ?? [];
   const last = steps.pop();
-  const copy = button('Copy report', () => {
-    navigator.clipboard.writeText(toReport(mismatch)).then(
-      () => (copy.textContent = 'Copied'),
-      () => (copy.textContent = 'Copy failed')
-    );
+  const copy = button('Copy report', async () => {
+    try {
+      // Missing on pages served without HTTPS.
+      await navigator.clipboard.writeText(toReport(mismatch));
+      copy.textContent = 'Copied';
+    } catch {
+      copy.textContent = 'Copy failed';
+    }
   });
 
   root.replaceChildren(
@@ -240,12 +248,12 @@ const render = (): void => {
 /** Shows mismatches on the page. Pass it as `onMismatch` on staging or preview deployments. */
 export const showOverlay = (mismatch: HydrationMismatch): void => {
   mismatches.push(mismatch);
-  if (!root) {
+  if (!root?.host.isConnected) {
     const host = document.createElement('next-hydration-overlay');
-    root = host.attachShadow({ mode: 'open' });
     // A constructed sheet also works on pages whose Content Security Policy blocks inline styles.
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(STYLES);
+    root = host.attachShadow({ mode: 'open' });
     root.adoptedStyleSheets = [sheet];
     document.body.append(host);
     addEventListener('scroll', placeTarget, { capture: true, passive: true });

@@ -1,7 +1,16 @@
 'use client';
 
 import * as React from 'react';
-import { Fragment, Suspense, useEffect, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { save } from './actions';
 
 const isServer = typeof window === 'undefined';
 
@@ -21,6 +30,12 @@ function EffectOnly() {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   return <p>{ready ? 'ready' : 'waiting'}</p>;
+}
+
+/** Changes the page in the same commit that recovers from the mismatch, like code that hides a splash screen. */
+function RemoveSplash() {
+  useLayoutEffect(() => document.getElementById('splash')?.remove(), []);
+  return <p>loaded</p>;
 }
 
 const cases: Record<string, () => ReactNode> = {
@@ -134,6 +149,75 @@ const cases: Record<string, () => ReactNode> = {
       {isServer ? <a href="/login">Log in</a> : <button>Log out</button>}
     </Card>
   ),
+  'boundary-between-siblings': () => (
+    <Card>
+      <p>first</p>
+      <Suspense>
+        <p>{isServer ? 'server' : 'client'}</p>
+      </Suspense>
+      <p>last</p>
+    </Card>
+  ),
+  'server-action': () => (
+    <Card>
+      {/* The server adds a hidden input to this form. */}
+      <form action={save}>
+        {isServer ? <a href="/login">Log in</a> : <button>Log out</button>}
+      </form>
+    </Card>
+  ),
+  'hidden-input': () => (
+    <Card>
+      <form>
+        <input type="hidden" name={isServer ? 'server' : 'client'} />
+        <footer>end</footer>
+      </form>
+    </Card>
+  ),
+  'boundary-first': () => (
+    <section>
+      <Suspense>
+        <p>boundary content</p>
+      </Suspense>
+      {isServer ? <a href="/login">Log in</a> : <button>Log out</button>}
+    </section>
+  ),
+  'boundary-only-on-server': () => (
+    <Card>
+      {isServer ? (
+        <Suspense>
+          <i>in a boundary</i>
+        </Suspense>
+      ) : (
+        <b>on its own</b>
+      )}
+      <footer>end</footer>
+    </Card>
+  ),
+  portal: () => (
+    <Card>
+      {!isServer &&
+        createPortal(<aside className="banner">Install</aside>, document.body)}
+      <footer>end</footer>
+    </Card>
+  ),
+  'removed-by-effect': () => (
+    <Card>
+      <div>
+        <span id="splash">loading</span>
+      </div>
+      <Suspense>
+        <RemoveSplash />
+        <em>{isServer ? 'server' : 'client'}</em>
+      </Suspense>
+    </Card>
+  ),
+  'duplicate-id': () => (
+    <Card>
+      <p id="same">first</p>
+      <p id="same">{isServer ? 'server' : 'client'}</p>
+    </Card>
+  ),
   'inside-activity': () => (
     <Card>
       <Activity>
@@ -162,6 +246,12 @@ const cases: Record<string, () => ReactNode> = {
       <Suspense>
         <strong>{isServer ? 'server B' : 'client B'}</strong>
       </Suspense>
+    </Card>
+  ),
+  'two-first-nodes': () => (
+    <Card>
+      <Suspense>{isServer ? <a>server A</a> : <em>client A</em>}</Suspense>
+      <Suspense>{isServer ? <a>server B</a> : <b>client B</b>}</Suspense>
     </Card>
   ),
   email: () => (

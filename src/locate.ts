@@ -2,7 +2,6 @@ import {
   ACTIVITY,
   HOST_ELEMENT,
   HOST_HOISTABLE,
-  HOST_PORTAL,
   HOST_ROOT,
   HOST_SINGLETON,
   HOST_TEXT,
@@ -13,13 +12,7 @@ import {
   isHostParent,
   type Fiber,
 } from './fiber.js';
-import {
-  childrenIn,
-  isBoundaryStart,
-  nextHydratable,
-  skipBoundary,
-  type Region,
-} from './region.js';
+import { isHydratable, skipNode, type Region } from './region.js';
 
 interface Location {
   kind: 'text' | 'html';
@@ -56,18 +49,11 @@ const describeFiber = (fiber: Fiber): string => {
   return `${open}${isPrimitiveChild(children) ? children : '...'}</${name}>`;
 };
 
-/** Visits every element and text node in the order React finishes them: children first. */
-const visit = (
-  nodes: ArrayLike<Node>,
-  onNode: (node: Element | Text) => void
-): void => {
-  for (const node of Array.from(nodes)) {
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      visit(node.childNodes, onNode);
-      onNode(node as Element);
-    } else if (node.nodeType === Node.TEXT_NODE) {
-      onNode(node as Text);
-    }
+/** Visits every node in the order React finishes them: children first. */
+const visit = (nodes: Iterable<Node>, onNode: (node: Node) => void): void => {
+  for (const node of nodes) {
+    visit(node.childNodes, onNode);
+    onNode(node);
   }
 };
 
@@ -95,12 +81,16 @@ const findFailedFiber = (
     while (!fiber.sibling) {
       if (!fiber.return || fiber.return.tag === HOST_ROOT) return null;
       fiber = fiber.return;
-      if (isHostParent(fiber)) return { fiber, leftover: true };
+      if (isHostParent(fiber)) {
+        // <head> is a region of its own. Once React started on what follows, the mismatch is not in there.
+        const finished = fiber.tag === HOST_SINGLETON && fiber.sibling?.child;
+        return finished ? null : { fiber, leftover: true };
+      }
     }
     fiber = fiber.sibling;
 
     for (;;) {
-      if (fiber.tag === HOST_HOISTABLE || fiber.tag === HOST_PORTAL) break;
+      if (fiber.tag === HOST_HOISTABLE) break;
       if (fiber.tag === SUSPENSE || fiber.tag === ACTIVITY) {
         if (isDehydrated(fiber)) break;
         if (!fiber.child) return { fiber, leftover: false };
@@ -115,41 +105,68 @@ const findFailedFiber = (
   }
 };
 
-/** The server node React was looking at: the first one after the children it already finished. */
-const nextUnfinished = (region: Region, parent: Node) => {
-  const nodes = childrenIn(region, parent);
+const isHiddenInput = (node: Node): boolean =>
+  !!(node as Element).matches?.('input[type=hidden]');
+
+/** The server node React was looking at: the first one after the nodes it already passed. */
+const nextUnfinished = (
+  region: Region,
+  parent: Node,
+  skipHiddenInputs: boolean
+): Element | Text | null => {
+  const nodes =
+    parent === region.container ? region.nodes : Array.from(parent.childNodes);
   let next = 0;
-  let i = 0;
-  while (i < nodes.length) {
-    // React also marks the comment that opens a boundary, which means it passed the whole boundary.
-    const end = isBoundaryStart(nodes[i]) ? skipBoundary(nodes, i) : i + 1;
+  for (let i = 0; i < nodes.length;) {
+    const end = skipNode(nodes, i);
     if (getFiber(nodes[i])) next = end;
     i = end;
   }
-  return nextHydratable(nodes, next);
+  return (
+    nodes
+      .slice(next)
+      .filter(isHydratable)
+      .find(
+        (node) =>
+          !node.isConnected && !(skipHiddenInputs && isHiddenInput(node))
+      ) ?? null
+  );
+};
+
+const isInside = (fiber: Fiber | null, boundary: Fiber): boolean => {
+  for (let parent = fiber; parent; parent = parent.return) {
+    if (parent === boundary || parent.alternate === boundary) return true;
+  }
+  return false;
 };
 
 /** Used when React finished nothing in the region, so the mismatch is on the first-child chain. */
 const compareFirstChildren = (region: Region): Location | null => {
-  const removed = new Set(region.nodes);
-  let parent = region.container;
-  let server = nextHydratable(region.nodes);
-  let client = nextHydratable(
-    Array.from(region.container.childNodes).filter(
-      (node) => !removed.has(node) && getFiber(node)
-    )
-  );
+  const { container, nodes, siblings, boundary } = region;
+  // React sorts <head> by itself, so the order there says nothing.
+  if (container.nodeName === 'HEAD') return null;
+  const before = new Set(siblings);
+  let parent = container;
+  let server = nodes.filter(isHydratable).find((node) => !node.isConnected);
+  let client = Array.from(container.childNodes)
+    .filter(isHydratable)
+    .find((node) => {
+      const fiber = getFiber(node);
+      return (
+        fiber && !before.has(node) && (!boundary || isInside(fiber, boundary))
+      );
+    });
   while (server && client && server.nodeName === client.nodeName) {
     if (server.nodeType === Node.TEXT_NODE) return null;
     parent = server;
-    server = nextHydratable(server.childNodes);
-    client = nextHydratable(client.childNodes);
+    server = Array.from(server.childNodes).find(isHydratable);
+    client = Array.from(client.childNodes).find(isHydratable);
   }
   if (!server && !client) return null;
   const fiber = client && getFiber(client);
   return {
     kind: 'html',
-    serverNode: server,
+    serverNode: server ?? null,
     parent,
     client: fiber ? describeFiber(fiber) : (client?.textContent ?? null),
     exact: false,
@@ -163,7 +180,8 @@ export const locate = (region: Region): Location | null => {
     const fiber = getFiber(node);
     if (!fiber) return;
     last = fiber;
-    const client = text ? null : locateText(node, fiber);
+    if (text || !isHydratable(node)) return;
+    const client = locateText(node, fiber);
     if (client === null) return;
     text = {
       kind: 'text',
@@ -180,13 +198,17 @@ export const locate = (region: Region): Location | null => {
   if (!failed) return null;
   const { fiber, leftover } = failed;
   const host = leftover ? fiber : getHostParent(fiber);
-  const parent =
-    host && host.tag !== HOST_SINGLETON
-      ? (host.stateNode as Node)
-      : region.container;
+  // The region can end before the mismatch: Next.js puts a node of its own in <body>, ahead of a mismatch in <head>.
+  const parent = (host?.stateNode ?? region.container) as Node;
   return {
     kind: 'html',
-    serverNode: nextUnfinished(region, parent),
+    // React steps over hidden inputs it did not ask for, because server actions add them to forms.
+    serverNode: nextUnfinished(
+      region,
+      parent,
+      !leftover &&
+        !(fiber.type === 'input' && getProps(fiber).type === 'hidden')
+    ),
     parent,
     client: leftover ? null : describeFiber(fiber),
     exact: true,

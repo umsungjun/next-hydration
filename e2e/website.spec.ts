@@ -76,6 +76,22 @@ test('the panel keeps its styles under a strict Content Security Policy', async 
   await page.goto('/next-hydration/demo/login/');
   const panel = page.getByRole('region', { name: 'Hydration mismatch' });
   await expect(panel).toHaveCSS('position', 'fixed');
+  const outline = page.locator('.target');
+  await expect(outline).not.toHaveCSS('width', '0px');
+});
+
+test('the panel survives a page without the clipboard API', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+  });
+  await page.goto('/next-hydration/demo/login/');
+  await page.getByRole('button', { name: 'Copy report' }).click();
+  await expect(page.getByRole('button', { name: 'Copy failed' })).toBeVisible();
+  expect(errors.filter((message) => !message.includes('#418'))).toEqual([]);
 });
 
 test('no page is wider than a phone', async ({ page }) => {

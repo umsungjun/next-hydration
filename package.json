@@ -1,6 +1,6 @@
 {
   "name": "next-hydration",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Find the exact element behind a production hydration error (Minified React error #418) in Next.js.",
   "author": {
     "name": "umsungjun",
@@ -70,7 +70,7 @@
     {
       "name": "watchHydration",
       "path": "dist/index.js",
-      "limit": "2.2 kB"
+      "limit": "2.4 kB"
     },
     {
       "name": "overlay",

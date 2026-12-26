@@ -202,9 +202,10 @@ export default function HomePage() {
             </p>
             <p>
               next-hydration keeps those nodes, finds the place where React
-              stopped and reads both values. It does not compare screenshots or
-              guess from a diff, so components that correctly change after
-              hydration are not blamed.
+              stopped and reads both values. Components that correctly change
+              after hydration are not blamed. Only when the very first node
+              differs does it compare the HTML, and then the report says so with{' '}
+              <code>exact: false</code>.
             </p>
           </div>
           <div>
@@ -223,6 +224,10 @@ export default function HomePage() {
                 tests run every week against the newest Next.js.
               </li>
               <li>It needs Next.js 15.3 and React 19 or newer.</li>
+              <li>
+                Browsers without <code>reportError</code> (before Chrome 95,
+                Firefox 93 and Safari 15.4) get no report.
+              </li>
             </ul>
           </div>
         </section>

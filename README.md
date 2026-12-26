@@ -66,7 +66,7 @@ watchHydration({
 });
 ```
 
-`server` and `client` contain text from the page. Leave them out, or remove personal data first.
+`server` and `client` contain text from the page, so the example leaves them out. If your URLs or element ids contain personal data, remove that from `page` and `path` too.
 
 ### Show a panel on the page
 
@@ -86,7 +86,7 @@ watchHydration({ onMismatch: showOverlay });
 | `kind`   | `text` when only the text differs, `html` when a node is missing, extra or different                                                         |
 | `path`   | CSS path of the server element, or of its parent when the server sent nothing there. `null` when React reported an error we could not locate |
 | `server` | What the server sent, or `null`. Cut after 300 characters                                                                                    |
-| `client` | What the browser rendered, or `null`. Cut after 300 characters                                                                               |
+| `client` | What the browser rendered, or `null`. For elements a short form such as `<ul>...</ul>`. Cut after 300 characters                             |
 | `exact`  | `false` when the location comes from comparing HTML instead of from React's hydration state                                                  |
 
 `watchHydration` returns a function that stops watching.
@@ -115,11 +115,12 @@ A plain before and after diff also lists every correct component that renders di
 - React stops at the first mismatch in the page or in each Suspense boundary. Fix it and the next one shows up.
 - It reports an element, not a component name. Component names are minified in production.
 - It reads React internals (`__reactFiber$`). A React release can break it. If that happens you still get a report, with `path: null`. The tests run every week against the newest Next.js release and canary.
-- It does nothing in `next dev`, where React already shows the diff.
+- It reports nothing in `next dev`, where React already shows the diff.
+- Browsers without `reportError` (before Chrome 95, Firefox 93 and Safari 15.4) get no report, because Next.js only writes to the console there.
 
 ## Privacy
 
-The package sends nothing anywhere. It has no network code, no dependencies and no install scripts.
+The package sends nothing anywhere. It has no network code, no dependencies and no install scripts. The default log puts page text in the visitor's console, and tools that record the console, such as Sentry breadcrumbs, will pick it up. Pass your own `onMismatch` to avoid that.
 
 ## License
 

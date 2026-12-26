@@ -1,10 +1,19 @@
+import { getFiber, isRootContainer, type Fiber } from './fiber.js';
+
 /** Server HTML that React threw away together: the whole page, or the content of one Suspense boundary. */
 export interface Region {
   container: Node;
   nodes: Node[];
+  /** Everything the container held before React changed it, in order. */
+  siblings: Node[];
+  /** The Suspense boundary, or null for the whole page. */
+  boundary: Fiber | null;
 }
 
-export const isBoundaryStart = (node: Node): boolean =>
+export const isHydratable = (node: Node): node is Element | Text =>
+  node.nodeType === Node.ELEMENT_NODE || node.nodeType === Node.TEXT_NODE;
+
+const isBoundaryStart = (node: Node): boolean =>
   node.nodeType === Node.COMMENT_NODE &&
   /^(\$[?!~]?|&)$/.test((node as Comment).data);
 
@@ -12,69 +21,74 @@ const isBoundaryEnd = (node: Node): boolean =>
   node.nodeType === Node.COMMENT_NODE &&
   /^\/[$&]$/.test((node as Comment).data);
 
-/** Index right after the boundary that starts at `start`. */
-export const skipBoundary = (nodes: ArrayLike<Node>, start: number): number => {
+/** Index after the node at `start`, or after the whole boundary when one starts there. */
+export const skipNode = (nodes: Node[], start: number): number => {
   let depth = 0;
   for (let i = start; i < nodes.length; i++) {
     if (isBoundaryStart(nodes[i])) depth++;
-    else if (isBoundaryEnd(nodes[i]) && --depth === 0) return i + 1;
+    else if (isBoundaryEnd(nodes[i])) depth--;
+    if (depth <= 0) return i + 1;
   }
   return nodes.length;
 };
 
-/** First element or text at or after `from`. Boundaries are skipped because React hydrates their content later. */
-export const nextHydratable = (
-  nodes: ArrayLike<Node>,
-  from = 0
-): Element | Text | null => {
-  let i = from;
-  while (i < nodes.length) {
-    const node = nodes[i];
-    if (isBoundaryStart(node)) {
-      i = skipBoundary(nodes, i);
-    } else if (
-      node.nodeType === Node.ELEMENT_NODE ||
-      node.nodeType === Node.TEXT_NODE
-    ) {
-      return node as Element | Text;
-    } else {
-      i++;
+/** Undoes the recorded changes from last to first. */
+const childrenBefore = (target: Node, records: MutationRecord[]): Node[] => {
+  // Each node points to the one after it. The key null is the start of the list.
+  const next = new Map<Node | null, Node | null>();
+  const link = (from: Node | null, nodes: NodeList, to: Node | null): void => {
+    let previous = from;
+    for (const node of nodes) {
+      next.set(previous, node);
+      previous = node;
     }
+    next.set(previous, to);
+  };
+  link(null, target.childNodes, null);
+  for (let i = records.length - 1; i >= 0; i--) {
+    const { previousSibling, removedNodes, nextSibling } = records[i];
+    link(previousSibling, removedNodes, nextSibling);
   }
-  return null;
+  const nodes: Node[] = [];
+  for (let node = next.get(null); node; node = next.get(node)) nodes.push(node);
+  return nodes;
 };
 
-export const childrenIn = (region: Region, parent: Node): ArrayLike<Node> =>
-  parent === region.container ? region.nodes : parent.childNodes;
-
 export const collectRegions = (records: MutationRecord[]): Region[] => {
-  const removed = new Map<Node, Node[]>();
-  for (const { target, removedNodes } of records) {
-    for (const node of removedNodes) {
-      if (node.isConnected) continue;
-      const nodes = removed.get(target);
-      if (nodes) nodes.push(node);
-      else removed.set(target, [node]);
-    }
+  const changes = new Map<Node, MutationRecord[]>();
+  for (const record of records) {
+    const list = changes.get(record.target);
+    if (list) list.push(record);
+    else changes.set(record.target, [record]);
   }
 
   const regions: Region[] = [];
-  for (const [container, nodes] of removed) {
-    // Anything outside a boundary means the parent itself was thrown away, so its boundaries belong to the same region.
-    if (nextHydratable(nodes)) {
-      regions.push({ container, nodes });
-      continue;
-    }
-    let i = 0;
-    while (i < nodes.length) {
-      if (!isBoundaryStart(nodes[i])) {
-        i++;
-        continue;
+  for (const [container, list] of changes) {
+    if (!container.isConnected) continue;
+    const siblings = childrenBefore(container, list);
+    const removed = siblings.filter((node) => !node.isConnected);
+    const boundaries: Region[] = [];
+    let isPage = false;
+    for (let i = 0; i < removed.length;) {
+      const end = skipNode(removed, i);
+      if (isHydratable(removed[i])) isPage = true;
+      else if (end > i + 1) {
+        const nodes = removed.slice(i + 1, end - 1);
+        const boundary = getFiber(removed[i]);
+        boundaries.push({ container, nodes, siblings, boundary });
       }
-      const end = skipBoundary(nodes, i);
-      regions.push({ container, nodes: nodes.slice(i + 1, end - 1) });
       i = end;
     }
+    // React empties the root when the page fails. It only leaves scripts and styles, and those still show how far it got.
+    isPage &&=
+      isRootContainer(container) &&
+      siblings.every(
+        (node) =>
+          !node.isConnected || /^(SCRIPT|STYLE|LINK)$/.test(node.nodeName)
+      );
+    if (isPage) {
+      regions.push({ container, nodes: siblings, siblings, boundary: null });
+    } else regions.push(...boundaries);
   }
   return regions;
 };

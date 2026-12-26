@@ -69,11 +69,70 @@ const mismatches: Record<string, Expected> = {
     client: 'client',
   },
   suppressed: { path: `${CARD}em`, server: 'server', client: 'client' },
+  'boundary-between-siblings': {
+    path: `${CARD}p:nth-of-type(2)`,
+    server: 'server',
+    client: 'client',
+  },
+  'server-action': {
+    path: `${CARD}form > a`,
+    server: '<a href="/login">Log in</a>',
+    client: '<button>Log out</button>',
+  },
+  'hidden-input': {
+    path: `${CARD}form > input`,
+    server: /name="server"/,
+    client: '<input>',
+  },
+  'boundary-first': {
+    path: `${CARD}a`,
+    server: '<a href="/login">Log in</a>',
+    client: '<button>Log out</button>',
+  },
+  'boundary-only-on-server': {
+    path: `${CARD}i`,
+    server: '<i>in a boundary</i>',
+    client: '<b>on its own</b>',
+  },
+  portal: {
+    path: `${CARD}footer`,
+    server: '<footer>end</footer>',
+    client: '<aside class="banner">Install</aside>',
+  },
+  'removed-by-effect': {
+    path: `${CARD}em`,
+    server: 'server',
+    client: 'client',
+  },
+  'duplicate-id': {
+    path: `${CARD}p:nth-of-type(2)`,
+    server: 'server',
+    client: 'client',
+  },
   'after-boundary': {
     path: `${CARD}a`,
     server: '<a href="/login">Log in</a>',
     client: '<button>Log out</button>',
   },
+};
+
+const pairs: Record<string, [Expected, Expected]> = {
+  'two-boundaries': [
+    { path: `${CARD}em`, server: 'server A', client: 'client A' },
+    { path: `${CARD}strong`, server: 'server B', client: 'client B' },
+  ],
+  'two-first-nodes': [
+    {
+      path: `${CARD}a:nth-of-type(1)`,
+      server: '<a>server A</a>',
+      client: '<em>client A</em>',
+    },
+    {
+      path: `${CARD}a:nth-of-type(2)`,
+      server: '<a>server B</a>',
+      client: '<b>client B</b>',
+    },
+  ],
 };
 
 const variants = [
@@ -134,20 +193,14 @@ for (const variant of variants) {
       });
     }
 
-    test('two-boundaries', async ({ page }) => {
-      const reports = await visit(page, `/${variant}/two-boundaries`, 2);
-      expect(reports).toHaveLength(2);
-      expectReport(reports[0], {
-        path: `${CARD}em`,
-        server: 'server A',
-        client: 'client A',
+    for (const [name, expected] of Object.entries(pairs)) {
+      test(name, async ({ page }) => {
+        const reports = await visit(page, `/${variant}/${name}`, 2);
+        expect(reports).toHaveLength(2);
+        expectReport(reports[0], expected[0]);
+        expectReport(reports[1], expected[1]);
       });
-      expectReport(reports[1], {
-        path: `${CARD}strong`,
-        server: 'server B',
-        client: 'client B',
-      });
-    });
+    }
 
     for (const name of ['clean', 'attribute']) {
       test(`${name} reports nothing`, async ({ page }) => {
@@ -208,4 +261,35 @@ test('a mismatch that cannot be located is still reported', async ({
   expect(reports).toEqual([
     { kind: 'text', path: null, server: null, client: null, exact: false },
   ]);
+});
+
+test('a callback that throws does not stop the next report', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let reports: unknown[] = [];
+    Object.defineProperty(window, '__mismatches', {
+      get: () => reports,
+      set: (list: unknown[]) => {
+        reports = list;
+        list.push = (report) => {
+          list[list.length] = report;
+          throw new Error('the reporter failed');
+        };
+      },
+    });
+  });
+  const reports = await visit(page, '/shell/two-boundaries', 2);
+  expect(reports).toHaveLength(2);
+});
+
+test('a change in React internals still leaves a report', async ({ page }) => {
+  await page.addInitScript(() => {
+    MutationObserver.prototype.takeRecords = () => {
+      throw new Error('not what we expected');
+    };
+  });
+  const reports = await visit(page, '/shell/date', 1);
+  expect(reports).toHaveLength(1);
+  expect(reports[0].path).toBeNull();
 });
