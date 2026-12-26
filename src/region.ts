@@ -88,7 +88,10 @@ export const collectRegions = (records: MutationRecord[]): Region[] => {
       );
     if (isPage) {
       regions.push({ container, nodes: siblings, siblings, boundary: null });
-    } else regions.push(...boundaries);
+    } else {
+      // Not spread into push(), which has a limit on the number of arguments.
+      for (const region of boundaries) regions.push(region);
+    }
   }
   return regions;
 };

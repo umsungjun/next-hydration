@@ -106,7 +106,7 @@ const findFailedFiber = (
 };
 
 const isHiddenInput = (node: Node): boolean =>
-  !!(node as Element).matches?.('input[type=hidden]');
+  node.nodeName === 'INPUT' && (node as HTMLInputElement).type === 'hidden';
 
 /** The server node React was looking at: the first one after the nodes it already passed. */
 const nextUnfinished = (

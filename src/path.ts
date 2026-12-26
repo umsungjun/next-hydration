@@ -1,7 +1,7 @@
 import type { Region } from './region.js';
 
-const getUniqueId = ({ id }: Element): string | null => {
-  const selector = `#${CSS.escape(id)}`;
+const getIdSelector = ({ localName, id }: Element): string | null => {
+  const selector = `${CSS.escape(localName)}#${CSS.escape(id)}`;
   return id && document.querySelectorAll(selector).length < 2 ? selector : null;
 };
 
@@ -23,9 +23,9 @@ export const getPath = (region: Region, node: Node): string => {
   if (!current) current = region.container;
   while (current && current.nodeType === Node.ELEMENT_NODE) {
     const element = current as Element;
-    const id = getUniqueId(element);
-    if (id) {
-      steps.unshift(CSS.escape(element.localName) + id);
+    const idSelector = getIdSelector(element);
+    if (idSelector) {
+      steps.unshift(idSelector);
       break;
     }
     const isTop = region.nodes.includes(current);
