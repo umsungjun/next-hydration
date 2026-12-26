@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke-width="3">
+  <rect width="32" height="32" rx="4" fill="#f6f9fe"/>
+  <g style="mix-blend-mode:multiply" stroke="#0078bf"><circle cx="15" cy="15" r="7.5"/><path d="M15 3v24M3 15h24"/></g>
+  <g style="mix-blend-mode:multiply" stroke="#ff48b0"><circle cx="17.5" cy="17.5" r="7.5"/><path d="M17.5 5.5v24M5.5 17.5h24"/></g>
+</svg>

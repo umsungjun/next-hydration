@@ -1,0 +1,81 @@
+{
+  "name": "next-hydration",
+  "version": "0.1.0",
+  "description": "Find the exact element behind a production hydration error (Minified React error #418) in Next.js.",
+  "author": {
+    "name": "umsungjun",
+    "url": "https://umsungjun.com/en"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/umsungjun/next-hydration.git"
+  },
+  "homepage": "https://umsungjun.github.io/next-hydration/",
+  "bugs": {
+    "url": "https://github.com/umsungjun/next-hydration/issues"
+  },
+  "keywords": [
+    "nextjs",
+    "react",
+    "hydration",
+    "hydration-error",
+    "hydration-mismatch",
+    "react-error-418",
+    "ssr",
+    "debugging",
+    "app-router"
+  ],
+  "packageManager": "pnpm@10.5.2",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./overlay": {
+      "types": "./dist/overlay.d.ts",
+      "default": "./dist/overlay.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "rm -rf dist && pnpm build",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.tools.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "example": "pnpm build && pnpm --dir examples/nextjs install && pnpm --dir examples/nextjs build",
+    "website": "pnpm build && pnpm --dir website install && pnpm --dir website build",
+    "e2e": "playwright test",
+    "size": "size-limit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.1",
+    "@size-limit/preset-small-lib": "^12.0.0",
+    "@types/node": "^24.19.2",
+    "prettier": "^3.9.10",
+    "size-limit": "^12.0.0",
+    "typescript": "^5.9.3"
+  },
+  "peerDependencies": {
+    "next": ">=15.3.0",
+    "react": ">=19.0.0"
+  },
+  "size-limit": [
+    {
+      "name": "watchHydration",
+      "path": "dist/index.js",
+      "limit": "2.2 kB"
+    },
+    {
+      "name": "overlay",
+      "path": "dist/overlay.js",
+      "limit": "3 kB"
+    }
+  ]
+}

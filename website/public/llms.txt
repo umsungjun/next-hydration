@@ -1,0 +1,31 @@
+# next-hydration
+
+> Finds the element behind `Minified React error #418` (hydration mismatch) in production Next.js apps. Reports a CSS path, what the server sent and what the browser rendered. About 2 kB, no dependencies, MIT.
+
+Use it when real visitors get the error and `next dev` does not show it. Needs Next.js 15.3 and React 19 or newer. It works with the App Router and the Pages Router.
+
+## Setup
+
+    npm install next-hydration
+
+    // instrumentation-client.ts, next to the app folder
+    import { watchHydration } from 'next-hydration';
+    watchHydration();
+
+`watchHydration({ onMismatch })` receives `{ kind, path, server, client, exact }`. The default logs to the console. `import { showOverlay } from 'next-hydration/overlay'` shows a panel on the page for staging.
+
+`server` and `client` contain page text. Remove personal data before sending them anywhere.
+
+## Limits
+
+- Attribute mismatches such as className are not reported, because React raises no error for them in production
+- One report for the page or for each Suspense boundary, because React stops at the first mismatch
+- Reports an element, not a component name
+- Reads React internals (`__reactFiber$`)
+
+## Links
+
+- [Website with live examples](https://umsungjun.github.io/next-hydration/)
+- [Guide to error 418: causes and fixes](https://umsungjun.github.io/next-hydration/react-error-418/)
+- [Source and README](https://github.com/umsungjun/next-hydration)
+- [Test cases and results](https://github.com/umsungjun/next-hydration/blob/main/docs/experiment.md)
