@@ -8,6 +8,7 @@ Library that locates the element behind React error #418 in production Next.js a
 - `pnpm website`: the same for `website`
 - `pnpm e2e --project=chromium`: run the tests in one browser (`firefox` and `webkit` too). Run both builds above first, because the tests use the production builds
 - `SCREENSHOTS=1 pnpm e2e website --project=chromium`: refresh the README panel images and the link preview
+- `SITE=https://umsungjun.github.io pnpm e2e website`: check the deployed site
 - `pnpm typecheck`, `pnpm format`, `pnpm size`
 
 `@playwright/test` is pinned so that it matches the browsers already installed. Run `npx playwright install` after changing it.

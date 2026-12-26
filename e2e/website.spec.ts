@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test.use({ baseURL: 'http://localhost:3013' });
+// `SITE=https://umsungjun.github.io pnpm e2e website` checks the deployed site.
+const baseURL = process.env.SITE ?? 'http://localhost:3013';
+test.use({ baseURL });
 
 const demos: Record<string, { path: string; server: string; browser: string }> =
   {
@@ -111,7 +113,7 @@ test.describe('screenshots', () => {
   for (const colorScheme of ['light', 'dark'] as const) {
     test(`panel, ${colorScheme}`, async ({ browser }) => {
       const page = await browser.newPage({
-        baseURL: 'http://localhost:3013',
+        baseURL,
         viewport: { width: 860, height: 560 },
         deviceScaleFactor: 2,
         colorScheme,
