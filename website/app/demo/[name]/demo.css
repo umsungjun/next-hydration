@@ -1,0 +1,48 @@
+.ferry {
+  max-width: 460px;
+  padding: 28px 32px;
+  color: #1c2a33;
+  font-size: 15px;
+}
+.ferry header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 26px;
+}
+.ferry header :is(a, button) {
+  padding: 6px 14px;
+  font: inherit;
+  color: #fff;
+  text-decoration: none;
+  background: #17637a;
+  border: 0;
+  border-radius: 99px;
+}
+.ferry h1 {
+  margin-bottom: 14px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.ferry ul {
+  margin: 18px 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #d3dee3;
+}
+.ferry li {
+  display: flex;
+  gap: 18px;
+  padding: 11px 0;
+  border-bottom: 1px solid #d3dee3;
+}
+.ferry time {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#coupon-extension {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: #fff3c9;
+}

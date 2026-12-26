@@ -1,0 +1,54 @@
+version: 2
+# Every directory gets one PR per group per week instead of one PR per package.
+updates:
+  - package-ecosystem: npm
+    directory: '/'
+    schedule:
+      interval: weekly
+    groups:
+      production:
+        dependency-type: production
+      dev-dependencies:
+        dependency-type: development
+    # Next.js cannot load TS 7 yet, so one major bump fails the whole group's CI.
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: npm
+    directory: '/examples/nextjs'
+    schedule:
+      interval: weekly
+    groups:
+      production:
+        dependency-type: production
+      dev-dependencies:
+        dependency-type: development
+    # Next.js cannot load TS 7 yet, so one major bump fails the whole group's CI.
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+
+  # The docs site is deployed, so it needs security updates as much as the package does.
+  - package-ecosystem: npm
+    directory: '/website'
+    schedule:
+      interval: weekly
+    groups:
+      production:
+        dependency-type: production
+      dev-dependencies:
+        dependency-type: development
+    # Next.js cannot load TS 7 yet, so one major bump fails the whole group's CI.
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: '/'
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - '*'

@@ -1,0 +1,22 @@
+{
+  "name": "next-hydration-website",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": {
+    "dev": "next dev -p 3013",
+    "build": "TZ=UTC next build",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "next-hydration": "link:..",
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.3"
+  }
+}

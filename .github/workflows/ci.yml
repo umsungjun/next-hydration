@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # React internals can change in any release, so the newest Next.js is tested even when nothing here changed.
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm format:check
+      - run: pnpm build
+      - run: pnpm size
+
+  e2e:
+    name: e2e (next@${{ matrix.next }})
+    needs: quality
+    runs-on: ubuntu-latest
+    # A canary failure is an early warning, not a reason to block a merge.
+    continue-on-error: ${{ matrix.next == 'canary' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        next: ['15', 'latest', 'canary']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Build the example with next@${{ matrix.next }}
+        run: |
+          pnpm --dir examples/nextjs add next@${{ matrix.next }}
+          pnpm --dir examples/nextjs build
+      - name: Build the website
+        run: |
+          pnpm --dir website install --frozen-lockfile
+          pnpm --dir website build
+      - run: pnpm exec playwright install --with-deps
+      - run: pnpm e2e
+
+  website:
+    needs: [quality, e2e]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --dir website install --frozen-lockfile
+      - run: pnpm --dir website build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/out
+      - id: deploy
+        uses: actions/deploy-pages@v5
